@@ -7,6 +7,8 @@ use lib_bbev::engine::sg_io::Device;
 use lib_bbev::scsi::{DescriptorSense, FixedSense, SenseData, sat::AtaPt};
 use std::env;
 use std::error::Error;
+use std::fs::OpenOptions;
+use std::os::fd::OwnedFd;
 
 fn print_fixed_sense(sense: &FixedSense) {
     println!("  Sense key: 0x{:02X}", sense.sense_key);
@@ -73,7 +75,11 @@ fn main() -> Result<(), Box<dyn Error>> {
     let device_path = env::args()
         .nth(1)
         .ok_or("usage: cargo run --example err -- <device_path>")?;
-    let device = Device::open(device_path, 512, 128 * 1024)?;
+    let file = OpenOptions::new()
+        .read(true)
+        .write(true)
+        .open(device_path)?;
+    let device = Device::new(OwnedFd::from(file), 512, 128 * 1024);
 
     let ata = Command::builder().command(CommandCode::Nop).nondata();
     let sat = AtaPt::new(ata);

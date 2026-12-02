@@ -1,13 +1,11 @@
 use crate::blk_cmd::{XferDirection, XferLength, XferParameter};
 use crate::scsi::{Command, Response, SenseData, Status};
 use std::fmt;
-use std::fs::{File, OpenOptions};
 use std::io;
-use std::os::fd::AsRawFd;
-use std::path::Path;
+use std::os::fd::{AsRawFd, OwnedFd};
 
 pub struct Device {
-    file: File,
+    raw_fd: OwnedFd,
     sector_size_bytes: u32,
     max_transfer_bytes: usize,
 }
@@ -159,18 +157,12 @@ fn check_completion(hdr: &SgIoHdr, sense: &[u8]) -> Result<Response, SgIoError> 
 }
 
 impl Device {
-    pub fn open(
-        path: impl AsRef<Path>,
-        sector_size_bytes: u32,
-        max_transfer_bytes: usize,
-    ) -> io::Result<Self> {
-        let file = OpenOptions::new().read(true).write(true).open(path)?;
-
-        Ok(Self {
-            file,
+    pub fn new(raw_fd: OwnedFd, sector_size_bytes: u32, max_transfer_bytes: usize) -> Self {
+        Self {
+            raw_fd,
             sector_size_bytes,
             max_transfer_bytes,
-        })
+        }
     }
 
     fn transfer_len_bytes(&self, xfer: XferParameter) -> Result<usize, SgIoError> {
@@ -270,7 +262,7 @@ impl Device {
             info: 0,
         };
 
-        let ret = unsafe { libc::ioctl(self.file.as_raw_fd(), SG_IO, &mut hdr) };
+        let ret = unsafe { libc::ioctl(self.raw_fd.as_raw_fd(), SG_IO, &mut hdr) };
         if ret < 0 {
             return Err(SgIoError {
                 kind: SgIoErrorKind::IoctlFailed(io::Error::last_os_error()),
@@ -287,13 +279,11 @@ mod tests {
     use crate::blk_cmd::{XferDirection, XferLength, XferParameter};
     use crate::scsi::{Cdb, Command, SenseData, Status};
     use std::fs::File;
+    use std::os::fd::OwnedFd;
 
     fn device_with_limits(sector_size_bytes: u32, max_transfer_bytes: usize) -> Device {
-        Device {
-            file: File::open("/dev/null").unwrap(),
-            sector_size_bytes,
-            max_transfer_bytes,
-        }
+        let fd = OwnedFd::from(File::open("/dev/null").unwrap());
+        Device::new(fd, sector_size_bytes, max_transfer_bytes)
     }
 
     fn read_command(sectors: u32) -> Command {

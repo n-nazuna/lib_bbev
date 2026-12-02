@@ -9,12 +9,18 @@ use lib_bbev::scsi::Status;
 use lib_bbev::scsi::sat::AtaPt;
 use std::env;
 use std::error::Error;
+use std::fs::OpenOptions;
+use std::os::fd::OwnedFd;
 
 fn main() -> Result<(), Box<dyn Error>> {
     let device_path = env::args()
         .nth(1)
         .ok_or("usage: cargo run --example ata -- <device_path>")?;
-    let device = Device::open(device_path, 512, 128 * 1024)?;
+    let file = OpenOptions::new()
+        .read(true)
+        .write(true)
+        .open(device_path)?;
+    let device = Device::new(OwnedFd::from(file), 512, 128 * 1024);
 
     let ata = Command::builder()
         .lba(0)
