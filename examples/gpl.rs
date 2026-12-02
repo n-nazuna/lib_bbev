@@ -3,9 +3,9 @@
 //! 使用例: cargo run --example gpl -- /dev/sda
 
 use lib_bbev::ata::gpl::Gpl;
+use lib_bbev::engine::sg_io::Device;
 use lib_bbev::scsi::Status;
 use lib_bbev::scsi::sat::AtaPt;
-use lib_bbev::sg_io::Device;
 use std::env;
 use std::error::Error;
 

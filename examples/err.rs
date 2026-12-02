@@ -3,11 +3,10 @@
 //! 使用例: cargo run --example err -- /dev/sda
 
 use lib_bbev::ata::{Command, CommandCode};
+use lib_bbev::engine::sg_io::Device;
 use lib_bbev::scsi::{DescriptorSense, FixedSense, SenseData, sat::AtaPt};
-use lib_bbev::sg_io::Device;
 use std::env;
 use std::error::Error;
-
 
 fn print_fixed_sense(sense: &FixedSense) {
     println!("  Sense key: 0x{:02X}", sense.sense_key);
@@ -76,9 +75,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         .ok_or("usage: cargo run --example err -- <device_path>")?;
     let device = Device::open(device_path, 512, 128 * 1024)?;
 
-    let ata = Command::builder()
-        .command(CommandCode::Nop)
-        .nondata();
+    let ata = Command::builder().command(CommandCode::Nop).nondata();
     let sat = AtaPt::new(ata);
     let scsi = sat.cdb16();
     let mut buffer = device.allocate(&scsi)?;
